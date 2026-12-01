@@ -67,9 +67,9 @@ func detectFaces(w io.Writer, file string) error {
 		fmt.Fprintln(w, "Faces:")
 		for i, annotation := range annotations {
 			fmt.Fprintln(w, "  Face", i)
-			fmt.Fprintln(w, "    Anger:", annotation.AngerLikelihood)
-			fmt.Fprintln(w, "    Joy:", annotation.JoyLikelihood)
-			fmt.Fprintln(w, "    Surprise:", annotation.SurpriseLikelihood)
+			fmt.Fprintln(w, "    Headware:", annotation.HeadwearLikelihood)
+			fmt.Fprintln(w, "    Under exposed:", annotation.UnderExposedLikelihood)
+			fmt.Fprintln(w, "    Blurred:", annotation.Blurredlikelihood)
 		}
 	}
 	return nil
@@ -609,9 +609,9 @@ func detectFacesURI(w io.Writer, file string) error {
 		fmt.Fprintln(w, "Faces:")
 		for i, annotation := range annotations {
 			fmt.Fprintln(w, "  Face", i)
-			fmt.Fprintln(w, "    Anger:", annotation.AngerLikelihood)
-			fmt.Fprintln(w, "    Joy:", annotation.JoyLikelihood)
-			fmt.Fprintln(w, "    Surprise:", annotation.SurpriseLikelihood)
+			fmt.Fprintln(w, "    Headware:", annotation.HeadwearLikelihood)
+			fmt.Fprintln(w, "    Under exposed:", annotation.UnderExposedLikelihood)
+			fmt.Fprintln(w, "    Blurred:", annotation.Blurredlikelihood)
 		}
 	}
 	return nil
