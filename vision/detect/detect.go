@@ -609,9 +609,9 @@ func detectFacesURI(w io.Writer, file string) error {
 		fmt.Fprintln(w, "Faces:")
 		for i, annotation := range annotations {
 			fmt.Fprintln(w, "  Face", i)
-			fmt.Fprintln(w, "    Headware:", annotation.HeadwearLikelihood)
+			fmt.Fprintln(w, "    Headwear:", annotation.HeadwearLikelihood)
 			fmt.Fprintln(w, "    Under exposed:", annotation.UnderExposedLikelihood)
-			fmt.Fprintln(w, "    Blurred:", annotation.Blurredlikelihood)
+			fmt.Fprintln(w, "    Blurred:", annotation.BlurredLikelihood)
 		}
 	}
 	return nil
