@@ -27,14 +27,14 @@ import (
 )
 
 // createContentCache shows how to create a content cache with an expiration parameter.
-func createContentCache(w io.Writer) (string, error) {
+func createContentCache(w io.Writer) error {
 	ctx := context.Background()
 
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
 		HTTPOptions: genai.HTTPOptions{APIVersion: "v1"},
 	})
 	if err != nil {
-		return "", fmt.Errorf("failed to create genai client: %w", err)
+		return fmt.Errorf("failed to create genai client: %w", err)
 	}
 
 	modelName := "gemini-3.8-flash"
@@ -71,12 +71,12 @@ func createContentCache(w io.Writer) (string, error) {
 
 	res, err := client.Caches.Create(ctx, modelName, config)
 	if err != nil {
-		return "", fmt.Errorf("failed to create content cache: %w", err)
+		return fmt.Errorf("failed to create content cache: %w", err)
 	}
 
 	cachedContent, err := json.MarshalIndent(res, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("failed to marshal cache info: %w", err)
+		return fmt.Errorf("failed to marshal cache info: %w", err)
 	}
 
 	// See the documentation: https://pkg.go.dev/google.golang.org/genai#CachedContent
@@ -97,7 +97,7 @@ func createContentCache(w io.Writer) (string, error) {
 	//   }
 	// }
 
-	return res.Name, nil
+	return nil
 }
 
 // [END googlegenaisdk_contentcache_create_with_txt_gcs_pdf]

@@ -35,23 +35,24 @@ func generateWithRespSchema(w io.Writer) error {
 		return fmt.Errorf("failed to create genai client: %w", err)
 	}
 
+	// See the OpenAPI specification for more details and examples:
+	//   https://spec.openapis.org/oas/v3.0.3.html#schema-object
+	recipeSchema := &genai.Schema{
+		Type: "object",
+		Properties: map[string]*genai.Schema{
+			"recipe_name": {Type: "string"},
+			"ingredients": {
+				Type:  "array",
+				Items: &genai.Schema{Type: "string"},
+			},
+		},
+		Required: []string{"recipe_name", "ingredients"},
+	}
 	config := &genai.GenerateContentConfig{
 		ResponseMIMEType: "application/json",
-		// See the OpenAPI specification for more details and examples:
-		//   https://spec.openapis.org/oas/v3.0.3.html#schema-object
 		ResponseSchema: &genai.Schema{
-			Type: "array",
-			Items: &genai.Schema{
-				Type: "object",
-				Properties: map[string]*genai.Schema{
-					"recipe_name": {Type: "string"},
-					"ingredients": {
-						Type:  "array",
-						Items: &genai.Schema{Type: "string"},
-					},
-				},
-				Required: []string{"recipe_name", "ingredients"},
-			},
+			Type:  "array",
+			Items: recipeSchema,
 		},
 	}
 	contents := []*genai.Content{

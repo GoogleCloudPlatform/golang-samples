@@ -52,26 +52,27 @@ Finally, Saturday rounds off the week with sunny skies, a temperature of 80°F, 
 		},
 			Role: genai.RoleUser},
 	}
+	// See the OpenAPI specification for more details and examples:
+	//   https://spec.openapis.org/oas/v3.0.3.html#schema-object
+	dayForecastSchema := &genai.Schema{
+		Type: "object",
+		Properties: map[string]*genai.Schema{
+			"Day":         {Type: "string", Nullable: genai.Ptr(true)},
+			"Forecast":    {Type: "string", Nullable: genai.Ptr(true)},
+			"Temperature": {Type: "integer", Nullable: genai.Ptr(true)},
+			"Humidity":    {Type: "string", Nullable: genai.Ptr(true)},
+			"Wind Speed":  {Type: "integer", Nullable: genai.Ptr(true)},
+		},
+		Required: []string{"Day", "Temperature", "Forecast", "Wind Speed"},
+	}
 	config := &genai.GenerateContentConfig{
 		ResponseMIMEType: "application/json",
-		// See the OpenAPI specification for more details and examples:
-		//   https://spec.openapis.org/oas/v3.0.3.html#schema-object
 		ResponseSchema: &genai.Schema{
 			Type: "object",
 			Properties: map[string]*genai.Schema{
 				"forecast": {
-					Type: "array",
-					Items: &genai.Schema{
-						Type: "object",
-						Properties: map[string]*genai.Schema{
-							"Day":         {Type: "string", Nullable: genai.Ptr(true)},
-							"Forecast":    {Type: "string", Nullable: genai.Ptr(true)},
-							"Temperature": {Type: "integer", Nullable: genai.Ptr(true)},
-							"Humidity":    {Type: "string", Nullable: genai.Ptr(true)},
-							"Wind Speed":  {Type: "integer", Nullable: genai.Ptr(true)},
-						},
-						Required: []string{"Day", "Temperature", "Forecast", "Wind Speed"},
-					},
+					Type:  "array",
+					Items: dayForecastSchema,
 				},
 			},
 		},

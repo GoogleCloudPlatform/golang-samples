@@ -15,10 +15,13 @@
 package content_cache
 
 import (
+	"bytes"
+	"encoding/json"
 	"io"
 	"testing"
 
 	"github.com/GoogleCloudPlatform/golang-samples/internal/testutil"
+	"google.golang.org/genai"
 )
 
 // setupContentCache configures the GenAI SDK for Vertex AI and creates a
@@ -31,14 +34,29 @@ func setupContentCache(t *testing.T) string {
 	t.Setenv("GOOGLE_CLOUD_LOCATION", "global")
 	t.Setenv("GOOGLE_CLOUD_PROJECT", tc.ProjectID)
 
-	cacheName, err := createContentCache(io.Discard)
-	if err != nil {
+	var buf bytes.Buffer
+	if err := createContentCache(&buf); err != nil {
 		t.Fatalf("createContentCache: %v", err)
 	}
+	cacheName := cacheNameFromOutput(t, buf.Bytes())
 	t.Cleanup(func() {
 		if err := deleteContentCache(io.Discard, cacheName); err != nil {
 			t.Logf("cleanup: %v", err)
 		}
 	})
 	return cacheName
+}
+
+// cacheNameFromOutput reads the cache resource name from the JSON that
+// createContentCache prints.
+func cacheNameFromOutput(t *testing.T, out []byte) string {
+	t.Helper()
+	var cache genai.CachedContent
+	if err := json.Unmarshal(out, &cache); err != nil {
+		t.Fatalf("parsing createContentCache output: %v", err)
+	}
+	if cache.Name == "" {
+		t.Fatalf("createContentCache output has no cache name: %s", out)
+	}
+	return cache.Name
 }

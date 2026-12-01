@@ -38,16 +38,15 @@ func generateWithGoogleVAIS(w io.Writer, datastore string) error {
 
 	modelName := "gemini-3.8-flash"
 	contents := genai.Text("How do I make an appointment to renew my driver's license?")
-	config := &genai.GenerateContentConfig{
-		Tools: []*genai.Tool{
-			{
-				Retrieval: &genai.Retrieval{
-					VertexAISearch: &genai.VertexAISearch{
-						Datastore: datastore,
-					},
-				},
+	vaisTool := &genai.Tool{
+		Retrieval: &genai.Retrieval{
+			VertexAISearch: &genai.VertexAISearch{
+				Datastore: datastore,
 			},
 		},
+	}
+	config := &genai.GenerateContentConfig{
+		Tools: []*genai.Tool{vaisTool},
 	}
 
 	resp, err := client.Models.GenerateContent(ctx, modelName, contents, config)

@@ -58,21 +58,22 @@ func generateWithNestedClassSchema(w io.Writer) error {
 		}, Role: genai.RoleUser},
 	}
 
+	recipeSchema := &genai.Schema{
+		Type: genai.TypeObject,
+		Properties: map[string]*genai.Schema{
+			"recipe_name": {Type: genai.TypeString},
+			"rating": {
+				Type: genai.TypeString,
+				Enum: []string{string(APlus), string(A), string(B), string(C), string(D), string(F)},
+			},
+		},
+		Required: []string{"recipe_name", "rating"},
+	}
 	config := &genai.GenerateContentConfig{
 		ResponseMIMEType: "application/json",
 		ResponseSchema: &genai.Schema{
-			Type: genai.TypeArray,
-			Items: &genai.Schema{
-				Type: genai.TypeObject,
-				Properties: map[string]*genai.Schema{
-					"recipe_name": {Type: genai.TypeString},
-					"rating": {
-						Type: genai.TypeString,
-						Enum: []string{string(APlus), string(A), string(B), string(C), string(D), string(F)},
-					},
-				},
-				Required: []string{"recipe_name", "rating"},
-			},
+			Type:  genai.TypeArray,
+			Items: recipeSchema,
 		},
 	}
 

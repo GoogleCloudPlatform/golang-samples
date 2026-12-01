@@ -42,6 +42,11 @@ func generateGoogleMapsCoordinatesWithText(w io.Writer) error {
 	lat := 40.7128
 	long := -74.0060
 
+	location := &genai.LatLng{
+		Latitude:  &lat,  // New York City
+		Longitude: &long, // NYC longitude
+	}
+
 	// Build the request configuration with the Google Maps tool
 	config := &genai.GenerateContentConfig{
 		Tools: []*genai.Tool{
@@ -51,10 +56,7 @@ func generateGoogleMapsCoordinatesWithText(w io.Writer) error {
 		},
 		ToolConfig: &genai.ToolConfig{
 			RetrievalConfig: &genai.RetrievalConfig{
-				LatLng: &genai.LatLng{
-					Latitude:  &lat,  // New York City
-					Longitude: &long, // NYC longitude
-				},
+				LatLng:       location,
 				LanguageCode: "en_US", // Optional: localize Maps results
 			},
 		},

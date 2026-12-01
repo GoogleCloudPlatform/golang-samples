@@ -14,33 +14,10 @@
 
 package content_cache
 
-import (
-	"bytes"
-	"io"
-	"testing"
-
-	"github.com/GoogleCloudPlatform/golang-samples/internal/testutil"
-)
+import "testing"
 
 func TestCreateContentCache(t *testing.T) {
-	tc := testutil.SystemTest(t)
-
-	t.Setenv("GOOGLE_GENAI_USE_VERTEXAI", "1")
-	t.Setenv("GOOGLE_CLOUD_LOCATION", "global")
-	t.Setenv("GOOGLE_CLOUD_PROJECT", tc.ProjectID)
-
-	var buf bytes.Buffer
-	cacheName, err := createContentCache(&buf)
-	if err != nil {
-		t.Fatalf("createContentCache: %v", err)
-	}
-	t.Cleanup(func() {
-		if err := deleteContentCache(io.Discard, cacheName); err != nil {
-			t.Logf("cleanup: %v", err)
-		}
-	})
-
-	if got := buf.String(); got == "" {
-		t.Error("expected non-empty output, got empty")
-	}
+	// setupContentCache runs the sample, checks that its output includes the
+	// new cache name, and deletes the cache when the test ends.
+	setupContentCache(t)
 }
