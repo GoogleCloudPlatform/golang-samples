@@ -106,10 +106,15 @@ func KGSearch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "makeSearchRequest failed", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	if err = json.NewEncoder(w).Encode(kgSearchResponse); err != nil {
-		http.Error(w, fmt.Sprintf("failed to marshal results: %v", err), 500)
+	respBytes, err := json.Marshal(kgSearchResponse)
+	if err != nil {
+		log.Printf("json.Marshal failed: %v", err)
+		http.Error(w, "failed to marshal results", http.StatusInternalServerError)
 		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if _, err := w.Write(respBytes); err != nil {
+		log.Printf("failed to write response: %v", err)
 	}
 }
 
