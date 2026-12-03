@@ -38,12 +38,12 @@ func generateWithRespSchema(w io.Writer) error {
 	// See the OpenAPI specification for more details and examples:
 	//   https://spec.openapis.org/oas/v3.0.3.html#schema-object
 	recipeSchema := &genai.Schema{
-		Type: "object",
+		Type: genai.TypeObject,
 		Properties: map[string]*genai.Schema{
-			"recipe_name": {Type: "string"},
+			"recipe_name": {Type: genai.TypeString},
 			"ingredients": {
-				Type:  "array",
-				Items: &genai.Schema{Type: "string"},
+				Type:  genai.TypeArray,
+				Items: &genai.Schema{Type: genai.TypeString},
 			},
 		},
 		Required: []string{"recipe_name", "ingredients"},
@@ -51,7 +51,7 @@ func generateWithRespSchema(w io.Writer) error {
 	config := &genai.GenerateContentConfig{
 		ResponseMIMEType: "application/json",
 		ResponseSchema: &genai.Schema{
-			Type:  "array",
+			Type:  genai.TypeArray,
 			Items: recipeSchema,
 		},
 	}

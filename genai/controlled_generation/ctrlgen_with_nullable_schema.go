@@ -55,23 +55,23 @@ Finally, Saturday rounds off the week with sunny skies, a temperature of 80°F, 
 	// See the OpenAPI specification for more details and examples:
 	//   https://spec.openapis.org/oas/v3.0.3.html#schema-object
 	dayForecastSchema := &genai.Schema{
-		Type: "object",
+		Type: genai.TypeObject,
 		Properties: map[string]*genai.Schema{
-			"Day":         {Type: "string", Nullable: genai.Ptr(true)},
-			"Forecast":    {Type: "string", Nullable: genai.Ptr(true)},
-			"Temperature": {Type: "integer", Nullable: genai.Ptr(true)},
-			"Humidity":    {Type: "string", Nullable: genai.Ptr(true)},
-			"Wind Speed":  {Type: "integer", Nullable: genai.Ptr(true)},
+			"Day":         {Type: genai.TypeString, Nullable: genai.Ptr(true)},
+			"Forecast":    {Type: genai.TypeString, Nullable: genai.Ptr(true)},
+			"Temperature": {Type: genai.TypeInteger, Nullable: genai.Ptr(true)},
+			"Humidity":    {Type: genai.TypeString, Nullable: genai.Ptr(true)},
+			"Wind Speed":  {Type: genai.TypeInteger, Nullable: genai.Ptr(true)},
 		},
 		Required: []string{"Day", "Temperature", "Forecast", "Wind Speed"},
 	}
 	config := &genai.GenerateContentConfig{
 		ResponseMIMEType: "application/json",
 		ResponseSchema: &genai.Schema{
-			Type: "object",
+			Type: genai.TypeObject,
 			Properties: map[string]*genai.Schema{
 				"forecast": {
-					Type:  "array",
+					Type:  genai.TypeArray,
 					Items: dayForecastSchema,
 				},
 			},
