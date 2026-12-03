@@ -31,6 +31,12 @@ func signedURL(bucket, object string) error {
 		return err
 	}
 	url, err := storage.SignedURL(bucket, object, &storage.SignedURLOptions{
+		// Warning: The legacy V2 signing process isn't considered secure and
+		// lacks the security protections of V4 signing. For stronger security,
+		// use the V4 signing process
+		// (https://cloud.google.com/storage/docs/access-control/signed-urls)
+		// instead and migrate any existing V2 signed URL workflows to V4.
+		Scheme:         storage.SigningSchemeV4,
 		GoogleAccessID: "xxx@developer.gserviceaccount.com",
 		PrivateKey:     pkey,
 		Method:         "GET",
