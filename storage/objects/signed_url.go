@@ -31,6 +31,10 @@ func signedURL(bucket, object string) error {
 		return err
 	}
 	url, err := storage.SignedURL(bucket, object, &storage.SignedURLOptions{
+		// Use SigningSchemeV4 because V2 signing does not include query parameters in
+		// the signature, allowing query parameters to be added, removed, or altered
+		// after signing.
+		Scheme:         storage.SigningSchemeV4,
 		GoogleAccessID: "xxx@developer.gserviceaccount.com",
 		PrivateKey:     pkey,
 		Method:         "GET",
