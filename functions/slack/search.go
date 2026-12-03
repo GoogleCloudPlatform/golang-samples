@@ -77,12 +77,12 @@ func KGSearch(w http.ResponseWriter, r *http.Request) {
 	r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
 
 	if r.Method != "POST" {
-		http.Error(w, "Only POST requests are accepted", http.StatusMethodNotAllowed)
+		http.Error(w, "only POST requests are accepted", http.StatusMethodNotAllowed)
 		return
 	}
 	if err := r.ParseForm(); err != nil {
 		log.Printf("Error: Failed to Parse Form: %v", err)
-		http.Error(w, "Couldn't parse form", http.StatusBadRequest)
+		http.Error(w, "couldn't parse form", http.StatusBadRequest)
 		return
 	}
 
@@ -91,7 +91,7 @@ func KGSearch(w http.ResponseWriter, r *http.Request) {
 	result, err := verifyWebHook(r, slackSecret)
 	if err != nil || !result {
 		log.Printf("verifyWebhook failed: %v", err)
-		http.Error(w, "Failed to verify request signature", http.StatusBadRequest)
+		http.Error(w, "failed to verify request signature", http.StatusBadRequest)
 		return
 	}
 
@@ -146,7 +146,6 @@ func verifyWebHook(r *http.Request, slackSigningSecret string) (bool, error) {
 
 	if ageOk, age := checkTimestamp(t); !ageOk {
 		return false, &oldTimeStampError{fmt.Sprintf("checkTimestamp(%v): %v %v", t, ageOk, age)}
-		// return false, fmt.Errorf("checkTimestamp(%v): %v %v", t, ageOk, age)
 	}
 
 	if timeStamp == "" || slackSignature == "" {
