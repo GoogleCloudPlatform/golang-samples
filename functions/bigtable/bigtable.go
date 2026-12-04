@@ -42,9 +42,7 @@ func BigtableRead(w http.ResponseWriter, r *http.Request) {
 		var err error
 		client, err = bigtable.NewClient(context.Background(), projectID, instanceID)
 		if err != nil {
-			http.Error(w, "Error initializing client", http.StatusInternalServerError)
 			log.Printf("bigtable.NewClient: %v", err)
-			return
 		}
 	})
 	if client == nil {
