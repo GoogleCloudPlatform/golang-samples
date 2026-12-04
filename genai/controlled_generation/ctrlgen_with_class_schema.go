@@ -66,7 +66,6 @@ func generateWithClassSchema(w io.Writer) error {
 		},
 		Required: []string{"recipe_name", "ingredients"},
 	}
-	// JSON Schema for []Recipe
 	schema := &genai.Schema{
 		Type:  genai.TypeArray,
 		Items: recipeSchema,
