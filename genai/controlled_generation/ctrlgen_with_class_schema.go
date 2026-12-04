@@ -48,26 +48,27 @@ func generateWithClassSchema(w io.Writer) error {
 			{Text: "List a few popular cookie recipes."},
 		}, Role: genai.RoleUser},
 	}
-	// JSON Schema for []Recipe
-	schema := &genai.Schema{
-		Type: genai.TypeArray,
-		Items: &genai.Schema{
-			Type: genai.TypeObject,
-			Properties: map[string]*genai.Schema{
-				"recipe_name": {
-					Type:        genai.TypeString,
-					Description: "Name of the recipe",
-				},
-				"ingredients": {
-					Type: genai.TypeArray,
-					Items: &genai.Schema{
-						Type: genai.TypeString,
-					},
-					Description: "List of ingredients for the recipe",
-				},
+	// JSON Schema for Recipe
+	recipeSchema := &genai.Schema{
+		Type: genai.TypeObject,
+		Properties: map[string]*genai.Schema{
+			"recipe_name": {
+				Type:        genai.TypeString,
+				Description: "Name of the recipe",
 			},
-			Required: []string{"recipe_name", "ingredients"},
+			"ingredients": {
+				Type: genai.TypeArray,
+				Items: &genai.Schema{
+					Type: genai.TypeString,
+				},
+				Description: "List of ingredients for the recipe",
+			},
 		},
+		Required: []string{"recipe_name", "ingredients"},
+	}
+	schema := &genai.Schema{
+		Type:  genai.TypeArray,
+		Items: recipeSchema,
 	}
 	resp, err := client.Models.GenerateContent(ctx, modelName, contents, &genai.GenerateContentConfig{
 		ResponseMIMEType: "application/json",

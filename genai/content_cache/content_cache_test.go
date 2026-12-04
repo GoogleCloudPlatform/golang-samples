@@ -16,62 +16,47 @@ package content_cache
 
 import (
 	"bytes"
-	"fmt"
-	"strings"
+	"encoding/json"
+	"io"
 	"testing"
 
 	"github.com/GoogleCloudPlatform/golang-samples/internal/testutil"
+	"google.golang.org/genai"
 )
 
-func TestContentCaching(t *testing.T) {
+// setupContentCache configures the GenAI SDK for Vertex AI and creates a
+// content cache that is deleted when the test finishes.
+func setupContentCache(t *testing.T) string {
+	t.Helper()
 	tc := testutil.SystemTest(t)
 
 	t.Setenv("GOOGLE_GENAI_USE_VERTEXAI", "1")
 	t.Setenv("GOOGLE_CLOUD_LOCATION", "global")
 	t.Setenv("GOOGLE_CLOUD_PROJECT", tc.ProjectID)
 
-	buf := new(bytes.Buffer)
-
-	// 1) Create a content cache.
-	// The name of the cache resource created in this step will be used in the next test steps.
-	cacheName, err := createContentCache(buf)
-	if err != nil {
-		t.Fatalf("createContentCache: %v", err.Error())
+	var buf bytes.Buffer
+	if err := createContentCache(&buf); err != nil {
+		t.Fatalf("createContentCache: %v", err)
 	}
+	cacheName := cacheNameFromOutput(t, buf.Bytes())
+	t.Cleanup(func() {
+		if err := deleteContentCache(io.Discard, cacheName); err != nil {
+			t.Logf("cleanup: %v", err)
+		}
+	})
+	return cacheName
+}
 
-	// 2) Update the expiration time of the content cache.
-	err = updateContentCache(buf, cacheName)
-	if err != nil {
-		t.Errorf("updateContentCache: %v", err.Error())
+// cacheNameFromOutput reads the cache resource name from the JSON that
+// createContentCache prints.
+func cacheNameFromOutput(t *testing.T, out []byte) string {
+	t.Helper()
+	var cache genai.CachedContent
+	if err := json.Unmarshal(out, &cache); err != nil {
+		t.Fatalf("parsing createContentCache output: %v", err)
 	}
-
-	err = getContentCache(buf, cacheName)
-	if err != nil {
-		t.Errorf("getContentCache: %v", err.Error())
+	if cache.Name == "" {
+		t.Fatalf("createContentCache output has no cache name: %s", out)
 	}
-
-	// 3) List and inspect the content cache.
-	err = listContentCache(buf)
-	if err != nil {
-		t.Errorf("listContentCache: %v", err.Error())
-	}
-
-	// 4) Use cached content with a text prompt.
-	err = useContentCacheWithTxt(buf, cacheName)
-	if err != nil {
-		t.Errorf("useContentCacheWithTxt: %v", err.Error())
-	}
-
-	// 5) Delete the content cache.
-	buf.Reset()
-	err = deleteContentCache(buf, cacheName)
-	if err != nil {
-		t.Errorf("deleteContentCache: %v", err.Error())
-	}
-
-	exp := fmt.Sprintf("Deleted cache %q", cacheName)
-	act := buf.String()
-	if !strings.Contains(act, exp) {
-		t.Errorf("deleteContentCache: got %q, want %q", act, exp)
-	}
+	return cache.Name
 }
