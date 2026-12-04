@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"sync"
 
 	"cloud.google.com/go/bigtable"
@@ -36,14 +37,20 @@ var clientOnce sync.Once
 func BigtableRead(w http.ResponseWriter, r *http.Request) {
 	clientOnce.Do(func() {
 		// Declare a separate err variable to avoid shadowing client.
+		projectID := os.Getenv("GOOGLE_CLOUD_PROJECT")
+		instanceID := os.Getenv("BIGTABLE_INSTANCE")
 		var err error
-		client, err = bigtable.NewClient(context.Background(), r.Header.Get("projectID"), r.Header.Get("instanceId"))
+		client, err = bigtable.NewClient(context.Background(), projectID, instanceID)
 		if err != nil {
 			http.Error(w, "Error initializing client", http.StatusInternalServerError)
 			log.Printf("bigtable.NewClient: %v", err)
 			return
 		}
 	})
+	if client == nil {
+		http.Error(w, "bigtable client not initialized", http.StatusInternalServerError)
+		return
+	}
 
 	tbl := client.Open(r.Header.Get("tableID"))
 	err := tbl.ReadRows(r.Context(), bigtable.PrefixRange("phone#"),
