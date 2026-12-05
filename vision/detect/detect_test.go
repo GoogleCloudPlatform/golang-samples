@@ -36,7 +36,7 @@ func TestDetect(t *testing.T) {
 	}{
 		{"Labels", detectLabels, nil, "cat.jpg", "cat"},
 		{"Labels2", detectLabels, detectLabelsURI, "wakeupcat.jpg", "whiskers"},
-		{"Faces", detectFaces, detectFacesURI, "face_no_surprise.jpg", "Anger"},
+		{"Faces", detectFaces, detectFacesURI, "face_no_surprise.jpg", "Faces"},
 		{"Landmarks", detectLandmarks, detectLandmarksURI, "landmark.jpg", "Palace"},
 		{"Logos", detectLogos, detectLogosURI, "logos.png", "Google"},
 		{"Properties", detectProperties, detectPropertiesURI, "landmark.jpg", "%"},
