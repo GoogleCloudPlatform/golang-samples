@@ -36,6 +36,8 @@ func TestBigtableRead(t *testing.T) {
 	if projectID == "" || instanceID == "" {
 		t.Skip("Skipping functions bigtable integration test. Set GOLANG_SAMPLES_BIGTABLE_PROJECT and GOLANG_SAMPLES_BIGTABLE_INSTANCE.")
 	}
+	t.Setenv("GOOGLE_CLOUD_PROJECT", projectID)
+	t.Setenv("BIGTABLE_INSTANCE", instanceID)
 
 	adminClient, err := bigtable.NewAdminClient(ctx, projectID, instanceID)
 	if err != nil {
@@ -59,8 +61,6 @@ func TestBigtableRead(t *testing.T) {
 	writeTestData(ctx, projectID, instanceID, tableID, timestamp, t)
 
 	req := httptest.NewRequest("GET", "/", nil)
-	req.Header.Set("projectId", projectID)
-	req.Header.Set("instanceId", instanceID)
 	req.Header.Set("tableID", tableID)
 	rr := httptest.NewRecorder()
 	BigtableRead(rr, req)
