@@ -67,7 +67,7 @@ func pgWriteWithTransactionUsingDML(w io.Writer, db string) error {
 		// Albums PRIMARY KEY is (SingerId, AlbumId).
 		getBudget := func(singerID, albumID int64) (int64, error) {
 			key := spanner.Key{singerID, albumID}
-			row, err := txn.ReadRow(ctx, "Albums", key, []string{"MarketingBudget"})
+			row, err := txn.ReadRow(ctx, "albums", key, []string{"marketingbudget"})
 			if err != nil {
 				return 0, fmt.Errorf("error reading marketing budget for singer_id=%v, album_id=%v: %w",
 					singerID, albumID, err)
