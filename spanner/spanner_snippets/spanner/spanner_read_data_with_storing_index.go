@@ -26,11 +26,30 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// readStoringIndex reads AlbumId, AlbumTitle, and MarketingBudget directly from
+// the AlbumsByAlbumTitle2 storing index in AlbumTitle order, decoding NULL
+// budgets safely via spanner.NullInt64.
+//
+// Preconditions:
+//   - db: Full database resource name
+//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
+//   - The AlbumsByAlbumTitle2 storing index exists (created by addStoringIndex
+//     or pgAddStoringIndex).
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.NotFound: instance, database, Albums table, or AlbumsByAlbumTitle2
+//     index does not exist. Recovery: run addStoringIndex (or
+//     pgAddStoringIndex) before calling readStoringIndex.
 func readStoringIndex(w io.Writer, db string) error {
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -43,13 +62,13 @@ func readStoringIndex(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var albumID int64
 		var marketingBudget spanner.NullInt64
 		var albumTitle string
 		if err := row.Columns(&albumID, &albumTitle, &marketingBudget); err != nil {
-			return err
+			return fmt.Errorf("row.Columns: %w", err)
 		}
 		budget := "NULL"
 		if marketingBudget.Valid {

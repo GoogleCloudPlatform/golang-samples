@@ -20,16 +20,45 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"time"
 
 	database "cloud.google.com/go/spanner/admin/database/apiv1"
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
-// pgAddStoringIndex shows how to create 'STORING' indexes on a Spanner
-// PostgreSQL database. The PostgreSQL dialect uses INCLUDE keyword, as
-// opposed to the STORING keyword of Cloud Spanner.
+// pgAddStoringIndex creates the secondary index AlbumsByAlbumTitle2 on
+// Albums(AlbumTitle) with an INCLUDE (MarketingBudget) clause on a
+// PostgreSQL-dialect database. PostgreSQL uses INCLUDE instead of GoogleSQL's
+// STORING keyword.
+//
+// Preconditions:
+//   - db: Full database resource name
+//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
+//   - The PostgreSQL Albums table has the marketingbudget column (added by
+//     pgAddNewColumn) and AlbumsByAlbumTitle2 does not already exist.
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.NotFound: instance, database, or Albums table does not exist.
+//     Recovery: run pgCreateDatabase first.
+//   - codes.InvalidArgument: marketingbudget column does not exist. Recovery:
+//     run pgAddNewColumn before calling pgAddStoringIndex.
+//   - codes.FailedPrecondition: AlbumsByAlbumTitle2 already exists. Recovery:
+//     skip this step or query information_schema.indexes.
+//   - context.DeadlineExceeded / codes.DeadlineExceeded: DDL operation
+//     exceeded timeout. Recovery: retry with a longer context deadline.
 func pgAddStoringIndex(ctx context.Context, w io.Writer, db string) error {
 	// db := "projects/my-project/instances/my-instance/databases/my-database"
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+	}
+
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to initialize spanner database admin client: %w", err)
