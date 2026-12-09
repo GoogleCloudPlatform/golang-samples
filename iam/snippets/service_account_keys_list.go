@@ -14,7 +14,6 @@
 
 package snippets
 
-// [START iam_list_keys]
 import (
 	"context"
 	"fmt"
@@ -41,5 +40,3 @@ func listKeys(w io.Writer, serviceAccountEmail string) ([]*iam.ServiceAccountKey
 	}
 	return response.Keys, nil
 }
-
-// [END iam_list_keys]
