@@ -14,7 +14,6 @@
 
 package transcoder
 
-// [START transcoder_list_jobs]
 import (
 	"context"
 	"fmt"
@@ -58,5 +57,3 @@ func listJobs(w io.Writer, projectID string, location string) error {
 	}
 	return nil
 }
-
-// [END transcoder_list_jobs]

@@ -14,7 +14,6 @@
 
 package language_v2
 
-// [START language_classify_text]
 import (
 	"context"
 	"fmt"
@@ -52,5 +51,3 @@ func classifyText(w io.Writer, text string) error {
 
 	return nil
 }
-
-// [END language_classify_text]
