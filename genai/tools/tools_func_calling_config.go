@@ -36,6 +36,20 @@ func generateWithFuncCallConfig(w io.Writer) error {
 		return fmt.Errorf("failed to create genai client: %w", err)
 	}
 
+	albumSchema := &genai.Schema{
+		Type:        genai.TypeObject,
+		Description: "Album and its sales",
+		Properties: map[string]*genai.Schema{
+			"album_name": {
+				Type:        genai.TypeString,
+				Description: "Name of the music album",
+			},
+			"copies_sold": {
+				Type:        genai.TypeInteger,
+				Description: "Number of copies sold",
+			},
+		},
+	}
 	getAlbumSalesFunc := &genai.FunctionDeclaration{
 		Name:        "get_album_sales",
 		Description: "Gets the number of albums sold",
@@ -45,20 +59,7 @@ func generateWithFuncCallConfig(w io.Writer) error {
 				"albums": {
 					Type:        genai.TypeArray,
 					Description: "List of albums",
-					Items: &genai.Schema{
-						Type:        genai.TypeObject,
-						Description: "Album and its sales",
-						Properties: map[string]*genai.Schema{
-							"album_name": {
-								Type:        genai.TypeString,
-								Description: "Name of the music album",
-							},
-							"copies_sold": {
-								Type:        genai.TypeInteger,
-								Description: "Number of copies sold",
-							},
-						},
-					},
+					Items:       albumSchema,
 				},
 			},
 		},
