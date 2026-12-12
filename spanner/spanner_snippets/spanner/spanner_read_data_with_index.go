@@ -25,11 +25,28 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// readUsingIndex reads AlbumId and AlbumTitle from Albums in AlbumTitle order
+// by using the AlbumsByAlbumTitle secondary index.
+//
+// Preconditions:
+//   - db: Full database resource name
+//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
+//   - The AlbumsByAlbumTitle index exists (created by addIndex).
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.NotFound: instance, database, Albums table, or AlbumsByAlbumTitle
+//     index does not exist. Recovery: run addIndex before calling
+//     readUsingIndex.
 func readUsingIndex(w io.Writer, db string) error {
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -42,12 +59,12 @@ func readUsingIndex(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var albumID int64
 		var albumTitle string
 		if err := row.Columns(&albumID, &albumTitle); err != nil {
-			return err
+			return fmt.Errorf("row.Columns: %w", err)
 		}
 		fmt.Fprintf(w, "%d %s\n", albumID, albumTitle)
 	}

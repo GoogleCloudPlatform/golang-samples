@@ -19,24 +19,45 @@ package spanner
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"cloud.google.com/go/spanner"
 	database "cloud.google.com/go/spanner/admin/database/apiv1"
 )
 
+// createClients creates a Spanner DatabaseAdminClient (for DDL and database
+// administration) and a Spanner data Client (for reads, writes, and queries),
+// and closes both before returning.
+//
+// Parameters:
+//   - db: Full database resource name in the format
+//     "projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>".
+//
+// Errors and recovery:
+//   - Malformed database resource name: spanner.NewClient validates db locally
+//     and returns a non-gRPC error. Recovery: pass a fully qualified database
+//     resource name.
+//   - Missing Application Default Credentials: client creation fails before
+//     making RPCs. Recovery: configure ADC and grant roles/spanner.databaseUser
+//     (or roles/spanner.databaseAdmin for DDL) before running operations.
 func createClients(w io.Writer, db string) error {
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
 	ctx := context.Background()
 
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
 	}
 	defer adminClient.Close()
 
 	dataClient, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer dataClient.Close()
 

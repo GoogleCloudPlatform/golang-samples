@@ -25,11 +25,31 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// query runs a single-use SQL query against the Albums table and writes each
+// row (SingerId, AlbumId, AlbumTitle) to w. Because the query has no ORDER BY
+// clause, rows can appear in any order.
+//
+// Preconditions:
+//   - db: Full database resource name
+//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
+//   - The Albums table exists with non-NULL AlbumTitle values (populated by
+//     write).
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.NotFound: instance or database does not exist. Recovery: run
+//     createDatabase first.
+//   - codes.InvalidArgument: Albums table or columns do not exist. Recovery:
+//     create the schema with createDatabase.
 func query(w io.Writer, db string) error {
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -42,12 +62,12 @@ func query(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var singerID, albumID int64
 		var albumTitle string
 		if err := row.Columns(&singerID, &albumID, &albumTitle); err != nil {
-			return err
+			return fmt.Errorf("row.Columns: %w", err)
 		}
 		fmt.Fprintf(w, "%d %d %s\n", singerID, albumID, albumTitle)
 	}

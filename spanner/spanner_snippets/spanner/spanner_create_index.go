@@ -20,15 +20,41 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"time"
 
 	database "cloud.google.com/go/spanner/admin/database/apiv1"
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
+// addIndex creates the secondary index AlbumsByAlbumTitle on Albums(AlbumTitle).
+//
+// Preconditions:
+//   - db: Full database resource name
+//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
+//   - The Albums table exists and the AlbumsByAlbumTitle index does not exist.
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.NotFound: instance, database, or Albums table does not exist.
+//     Recovery: run createDatabase (or pgCreateDatabase) first.
+//   - codes.FailedPrecondition: AlbumsByAlbumTitle index already exists.
+//     Recovery: skip this step or query INFORMATION_SCHEMA.INDEXES.
+//   - context.DeadlineExceeded / codes.DeadlineExceeded: DDL operation
+//     exceeded timeout. Recovery: retry with a longer context deadline.
 func addIndex(ctx context.Context, w io.Writer, db string) error {
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+	}
+
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
 	}
 	defer adminClient.Close()
 
@@ -39,10 +65,10 @@ func addIndex(ctx context.Context, w io.Writer, db string) error {
 		},
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("adminClient.UpdateDatabaseDdl: %w", err)
 	}
 	if err := op.Wait(ctx); err != nil {
-		return err
+		return fmt.Errorf("op.Wait (UpdateDatabaseDdl): %w", err)
 	}
 	fmt.Fprintf(w, "Added index\n")
 	return nil
