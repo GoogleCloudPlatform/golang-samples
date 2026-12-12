@@ -14,7 +14,6 @@
 
 package servicedirectory
 
-// [START servicedirectory_delete_namespace]
 import (
 	"context"
 	"fmt"
@@ -45,5 +44,3 @@ func deleteNamespace(projectID string) error {
 	}
 	return nil
 }
-
-// [END servicedirectory_delete_namespace]
