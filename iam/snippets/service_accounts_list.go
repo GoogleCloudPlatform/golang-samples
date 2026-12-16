@@ -14,7 +14,6 @@
 
 package snippets
 
-// [START iam_list_service_accounts]
 import (
 	"context"
 	"fmt"
@@ -40,5 +39,3 @@ func listServiceAccounts(w io.Writer, projectID string) ([]*iam.ServiceAccount, 
 	}
 	return response.Accounts, nil
 }
-
-// [END iam_list_service_accounts]
