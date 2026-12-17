@@ -69,7 +69,7 @@ func detectFaces(w io.Writer, file string) error {
 			fmt.Fprintln(w, "  Face", i)
 			fmt.Fprintln(w, "    Headwear:", annotation.HeadwearLikelihood)
 			fmt.Fprintln(w, "    Under exposed:", annotation.UnderExposedLikelihood)
-			fmt.Fprintln(w, "    Blurred:", annotation.Blurredlikelihood)
+			fmt.Fprintln(w, "    Blurred:", annotation.BlurredLikelihood)
 		}
 	}
 	return nil
