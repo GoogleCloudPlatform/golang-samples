@@ -26,11 +26,32 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// pgQueryNewColumn queries SingerId, AlbumId, and the nullable MarketingBudget
+// column from Albums on a PostgreSQL-dialect database. Unquoted PostgreSQL
+// identifiers fold to lowercase, so row.ColumnByName uses "singerid",
+// "albumid", and "marketingbudget".
+//
+// Preconditions:
+//   - db: Full database resource name
+//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
+//   - The PostgreSQL Albums table has the marketingbudget column (added by
+//     pgAddNewColumn).
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.NotFound: instance or database does not exist. Recovery: run
+//     pgCreateDatabase first.
+//   - codes.InvalidArgument: Albums table or marketingbudget column does not
+//     exist. Recovery: run pgAddNewColumn before calling pgQueryNewColumn.
 func pgQueryNewColumn(w io.Writer, db string) error {
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -43,18 +64,18 @@ func pgQueryNewColumn(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var singerID, albumID int64
 		var marketingBudget spanner.NullInt64
 		if err := row.ColumnByName("singerid", &singerID); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(singerid): %w", err)
 		}
 		if err := row.ColumnByName("albumid", &albumID); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(albumid): %w", err)
 		}
 		if err := row.ColumnByName("marketingbudget", &marketingBudget); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(marketingbudget): %w", err)
 		}
 		budget := "NULL"
 		if marketingBudget.Valid {

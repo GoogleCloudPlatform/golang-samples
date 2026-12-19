@@ -20,20 +20,49 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"time"
 
 	database "cloud.google.com/go/spanner/admin/database/apiv1"
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
+// createDatabase creates a GoogleSQL Spanner database along with the Singers
+// and Albums tables in a single long-running operation.
+//
+// Parameters:
+//   - db: Full database resource name in the format
+//     "projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>".
+//     The database ID must be 2 to 30 characters, start with a lowercase letter,
+//     contain only lowercase letters, digits, underscores, or hyphens, and not
+//     end with an underscore or hyphen.
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.AlreadyExists: database already exists. Recovery: choose a new
+//     database ID or reuse the existing database.
+//   - codes.InvalidArgument (or non-gRPC error if db fails the local format
+//     check): malformed database ID or DDL statement. Recovery: verify the
+//     database resource name format and ID constraints.
+//   - codes.NotFound: parent instance does not exist. Recovery: create the
+//     Spanner instance before calling createDatabase.
+//   - context.DeadlineExceeded / codes.DeadlineExceeded: operation exceeded
+//     timeout. Recovery: retry or poll with a longer context deadline.
 func createDatabase(ctx context.Context, w io.Writer, db string) error {
 	matches := regexp.MustCompile("^(.*)/databases/(.*)$").FindStringSubmatch(db)
 	if matches == nil || len(matches) != 3 {
-		return fmt.Errorf("Invalid database id %s", db)
+		return fmt.Errorf(
+			"invalid database id %q: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+			db,
+		)
+	}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
 	}
 
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
 	}
 	defer adminClient.Close()
 
@@ -59,10 +88,10 @@ func createDatabase(ctx context.Context, w io.Writer, db string) error {
 		},
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("adminClient.CreateDatabase: %w", err)
 	}
 	if _, err := op.Wait(ctx); err != nil {
-		return err
+		return fmt.Errorf("op.Wait (CreateDatabase): %w", err)
 	}
 	fmt.Fprintf(w, "Created database [%s]\n", db)
 	return nil

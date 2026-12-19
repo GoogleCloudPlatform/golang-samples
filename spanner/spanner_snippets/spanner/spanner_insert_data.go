@@ -18,16 +18,36 @@ package spanner
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"cloud.google.com/go/spanner"
 )
 
+// write atomically inserts or updates sample rows in the Singers and Albums
+// tables using InsertOrUpdate mutations. It prints no output on success.
+//
+// Preconditions:
+//   - db: Full database resource name
+//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
+//   - The Singers and Albums tables exist (created by createDatabase or
+//     pgCreateDatabase).
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.NotFound: instance, database, or tables do not exist. Recovery: run
+//     createDatabase (or pgCreateDatabase) first.
+//   - Non-gRPC error: malformed database resource name (validated locally by
+//     spanner.NewClient). Recovery: verify the full resource name format.
 func write(w io.Writer, db string) error {
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -45,8 +65,10 @@ func write(w io.Writer, db string) error {
 		spanner.InsertOrUpdate("Albums", albumColumns, []interface{}{2, 2, "Forever Hold Your Peace"}),
 		spanner.InsertOrUpdate("Albums", albumColumns, []interface{}{2, 3, "Terrified"}),
 	}
-	_, err = client.Apply(ctx, m)
-	return err
+	if _, err := client.Apply(ctx, m); err != nil {
+		return fmt.Errorf("client.Apply: %w", err)
+	}
+	return nil
 }
 
 // [END spanner_insert_data]

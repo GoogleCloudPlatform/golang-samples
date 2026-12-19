@@ -24,14 +24,38 @@ import (
 	"cloud.google.com/go/spanner"
 )
 
+// writeUsingDML inserts four rows into the Singers table using a GoogleSQL DML
+// INSERT statement inside a read-write transaction.
+//
+// Preconditions:
+//   - db: Full database resource name
+//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
+//   - The Singers table exists (created by createDatabase) and does not already
+//     contain SingerId 12, 13, 14, or 15.
+//
+// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
+//   - codes.NotFound: instance or database does not exist. Recovery: run
+//     createDatabase first.
+//   - codes.AlreadyExists: one or more SingerId rows (12-15) already exist; no
+//     rows are inserted. Recovery: use unique SingerId values or delete existing
+//     rows before retrying.
+//   - codes.InvalidArgument: Singers table or columns do not exist. Recovery:
+//     create the schema with createDatabase.
+//   - codes.Aborted: retried automatically by client.ReadWriteTransaction.
 func writeUsingDML(w io.Writer, db string) error {
+	if db == "" {
+		return fmt.Errorf(
+			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
+		)
+	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
+	var rowCount int64
 	_, err = client.ReadWriteTransaction(ctx, func(ctx context.Context, txn *spanner.ReadWriteTransaction) error {
 		stmt := spanner.Statement{
 			SQL: `INSERT Singers (SingerId, FirstName, LastName) VALUES
@@ -40,14 +64,18 @@ func writeUsingDML(w io.Writer, db string) error {
 				(14, 'Jacqueline', 'Long'),
 				(15, 'Dylan', 'Shaw')`,
 		}
-		rowCount, err := txn.Update(ctx, stmt)
-		if err != nil {
-			return err
+		var updateErr error
+		rowCount, updateErr = txn.Update(ctx, stmt)
+		if updateErr != nil {
+			return fmt.Errorf("txn.Update: %w", updateErr)
 		}
-		fmt.Fprintf(w, "%d record(s) inserted.\n", rowCount)
-		return err
+		return nil
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("client.ReadWriteTransaction: %w", err)
+	}
+	fmt.Fprintf(w, "%d record(s) inserted.\n", rowCount)
+	return nil
 }
 
 // [END spanner_dml_getting_started_insert]
