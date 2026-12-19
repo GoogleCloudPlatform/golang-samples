@@ -57,7 +57,7 @@ func TestHelloStorage(t *testing.T) {
 	HelloStorage(w, r)
 
 	if got := w.Result().StatusCode; got != 200 {
-		t.Errorf("got %q, want contained %q", got, 200)
+		t.Errorf("got %d, want %d", got, 200)
 	}
 
 	want := path.Join(so.Bucket, so.Name)
@@ -88,7 +88,7 @@ func TestHelloStorage_NotCloudEvent(t *testing.T) {
 
 	wantStatus := http.StatusBadRequest
 	if got := w.Result().StatusCode; got != wantStatus {
-		t.Errorf("got %q, want %q", got, wantStatus)
+		t.Errorf("got %d, want %d", got, wantStatus)
 	}
 	// Ensure failure on malformed cloudevent.
 	wantBody := "Bad Request: expected CloudEvent\n"
