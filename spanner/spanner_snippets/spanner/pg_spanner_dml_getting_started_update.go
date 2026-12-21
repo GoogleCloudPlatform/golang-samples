@@ -24,36 +24,15 @@ import (
 	"cloud.google.com/go/spanner"
 )
 
-// pgWriteWithTransactionUsingDML atomically transfers 200000 of MarketingBudget
-// from Album (SingerId=2, AlbumId=2) to Album (SingerId=1, AlbumId=1) using
-// PostgreSQL DML ($1, $2, $3 bound as "p1", "p2", "p3") inside a read-write
-// transaction.
+// pgWriteWithTransactionUsingDML transfers marketing budget between two albums
+// in one atomic PostgreSQL DML read-write transaction (positional parameters
+// $1, $2, $3 map to "p1", "p2", "p3"). Unlike mutations, DML changes are
+// visible to later reads in the same transaction; output is written after
+// commit because ReadWriteTransaction retries on codes.Aborted.
 //
-// The transaction callback may run multiple times if Spanner aborts and retries
-// due to contention, so output is written only after ReadWriteTransaction
-// commits.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - PostgreSQL Albums rows (1, 1) and (2, 2) exist with non-NULL
-//     MarketingBudget values (populated by write, pgAddNewColumn, and update),
-//     and Album (2, 2) has a MarketingBudget of at least 200000.
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance, database, table, column, or album row does not
-//     exist. Recovery: run write, pgAddNewColumn, and update first.
-//   - codes.InvalidArgument: schema mismatch or unbound parameter. Recovery:
-//     verify Albums and MarketingBudget exist.
-//   - Non-gRPC error: NULL MarketingBudget or insufficient budget (< 200000).
-//     Recovery: run update to set MarketingBudget >= 200000 on Album (2, 2).
-//   - codes.Aborted: retried automatically by client.ReadWriteTransaction.
+// Returns an error and rolls back if either album row is missing, has a NULL
+// MarketingBudget, or has insufficient budget.
 func pgWriteWithTransactionUsingDML(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

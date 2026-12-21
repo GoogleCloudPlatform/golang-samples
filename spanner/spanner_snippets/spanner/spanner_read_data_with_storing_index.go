@@ -26,26 +26,11 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-// readStoringIndex reads AlbumId, AlbumTitle, and MarketingBudget directly from
-// the AlbumsByAlbumTitle2 storing index in AlbumTitle order, decoding NULL
-// budgets safely via spanner.NullInt64.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The AlbumsByAlbumTitle2 storing index exists (created by addStoringIndex
-//     or pgAddStoringIndex).
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance, database, Albums table, or AlbumsByAlbumTitle2
-//     index does not exist. Recovery: run addStoringIndex (or
-//     pgAddStoringIndex) before calling readStoringIndex.
+// readStoringIndex reads AlbumId, AlbumTitle, and nullable MarketingBudget using
+// the AlbumsByAlbumTitle2 storing index. Because the Read API never reads back
+// from the base table on an index read, storing MarketingBudget in the index is
+// required. Rows are returned in index-key order (AlbumTitle).
 func readStoringIndex(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

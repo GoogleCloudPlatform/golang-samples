@@ -24,30 +24,12 @@ import (
 	"cloud.google.com/go/spanner"
 )
 
-// pgWriteUsingDML inserts four rows into the Singers table using a PostgreSQL
-// DML INSERT INTO statement inside a read-write transaction.
+// pgWriteUsingDML inserts rows into Singers using one atomic PostgreSQL DML
+// statement inside a read-write transaction. Output is written after commit
+// because ReadWriteTransaction retries on codes.Aborted.
 //
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The PostgreSQL Singers table exists (created by pgCreateDatabase) and
-//     does not already contain SingerId 12, 13, 14, or 15.
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance or database does not exist. Recovery: run
-//     pgCreateDatabase first.
-//   - codes.AlreadyExists: one or more SingerId rows (12-15) already exist; no
-//     rows are inserted. Recovery: use unique SingerId values or delete existing
-//     rows before retrying.
-//   - codes.InvalidArgument: Singers table or columns do not exist. Recovery:
-//     create the schema with pgCreateDatabase.
-//   - codes.Aborted: retried automatically by client.ReadWriteTransaction.
+// Returns codes.AlreadyExists if any row already exists; no rows are inserted.
 func pgWriteUsingDML(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

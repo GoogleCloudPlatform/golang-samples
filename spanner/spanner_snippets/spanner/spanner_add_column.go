@@ -20,40 +20,14 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"time"
 
 	database "cloud.google.com/go/spanner/admin/database/apiv1"
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
-// addNewColumn adds a nullable INT64 MarketingBudget column to the Albums table
-// on a GoogleSQL database.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The Albums table exists and does not already have a MarketingBudget
-//     column.
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance, database, or Albums table does not exist.
-//     Recovery: run createDatabase first.
-//   - codes.FailedPrecondition: MarketingBudget column already exists.
-//     Recovery: skip this step or inspect INFORMATION_SCHEMA.COLUMNS.
-//   - context.DeadlineExceeded / codes.DeadlineExceeded: DDL operation
-//     exceeded timeout. Recovery: retry with a longer context deadline.
+// addNewColumn adds a nullable INT64 MarketingBudget column to Albums on a
+// GoogleSQL database. Existing rows receive NULL for the new column.
 func addNewColumn(ctx context.Context, w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
-	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, 5*time.Minute)
-		defer cancel()
-	}
-
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
 		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
@@ -70,7 +44,7 @@ func addNewColumn(ctx context.Context, w io.Writer, db string) error {
 		return fmt.Errorf("adminClient.UpdateDatabaseDdl: %w", err)
 	}
 	if err := op.Wait(ctx); err != nil {
-		return fmt.Errorf("op.Wait (UpdateDatabaseDdl): %w", err)
+		return fmt.Errorf("op.Wait: %w", err)
 	}
 	fmt.Fprintf(w, "Added MarketingBudget column\n")
 	return nil

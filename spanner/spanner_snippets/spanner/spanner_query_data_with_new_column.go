@@ -26,26 +26,10 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-// queryNewColumn queries SingerId, AlbumId, and the nullable MarketingBudget
-// column from Albums on a GoogleSQL database, decoding NULL budgets safely via
-// spanner.NullInt64.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The Albums table has the MarketingBudget column (added by addNewColumn).
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance or database does not exist. Recovery: run
-//     createDatabase first.
-//   - codes.InvalidArgument: Albums table or MarketingBudget column does not
-//     exist. Recovery: run addNewColumn before calling queryNewColumn.
+// queryNewColumn queries SingerId, AlbumId, and nullable MarketingBudget from
+// Albums, decoding NULL with spanner.NullInt64. Because there is no ORDER BY
+// clause, row order is arbitrary.
 func queryNewColumn(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

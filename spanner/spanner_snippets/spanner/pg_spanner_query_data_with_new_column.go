@@ -26,28 +26,11 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-// pgQueryNewColumn queries SingerId, AlbumId, and the nullable MarketingBudget
-// column from Albums on a PostgreSQL-dialect database. Unquoted PostgreSQL
-// identifiers fold to lowercase, so row.ColumnByName uses "singerid",
-// "albumid", and "marketingbudget".
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The PostgreSQL Albums table has the marketingbudget column (added by
-//     pgAddNewColumn).
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance or database does not exist. Recovery: run
-//     pgCreateDatabase first.
-//   - codes.InvalidArgument: Albums table or marketingbudget column does not
-//     exist. Recovery: run pgAddNewColumn before calling pgQueryNewColumn.
+// pgQueryNewColumn queries SingerId, AlbumId, and nullable MarketingBudget from
+// Albums on a PostgreSQL-dialect database, decoding NULL with spanner.NullInt64.
+// Unquoted PostgreSQL identifiers fold to lowercase, so row.ColumnByName uses
+// lowercase names. Because there is no ORDER BY clause, row order is arbitrary.
 func pgQueryNewColumn(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

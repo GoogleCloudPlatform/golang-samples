@@ -24,26 +24,10 @@ import (
 	"cloud.google.com/go/spanner"
 )
 
-// write atomically inserts or updates sample rows in the Singers and Albums
-// tables using InsertOrUpdate mutations. It prints no output on success.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The Singers and Albums tables exist (created by createDatabase or
-//     pgCreateDatabase).
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance, database, or tables do not exist. Recovery: run
-//     createDatabase (or pgCreateDatabase) first.
-//   - Non-gRPC error: malformed database resource name (validated locally by
-//     spanner.NewClient). Recovery: verify the full resource name format.
+// write atomically inserts or updates sample rows in Singers and Albums using
+// client.Apply (write-only mutations, no reads; use ReadWriteTransaction for
+// read-modify-write).
 func write(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

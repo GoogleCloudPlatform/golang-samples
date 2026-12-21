@@ -25,27 +25,10 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-// pgQueryParameter queries the Singers table on a Spanner PostgreSQL database
-// using a positional parameter ($1, bound via Params key "p1").
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The PostgreSQL Singers table exists (populated by pgWriteUsingDML for
-//     LastName "Garcia").
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance or database does not exist. Recovery: run
-//     pgCreateDatabase first.
-//   - codes.InvalidArgument: Singers table does not exist or parameter "$1" is
-//     not bound as "p1". Recovery: create the schema and bind "$N" as "pN".
+// pgQueryParameter queries Singers on a PostgreSQL-dialect database using a
+// positional parameter ($1 maps to "p1" in Params).
 func pgQueryParameter(w io.Writer, db string) error {
 	// db := "projects/my-project/instances/my-instance/databases/my-database"
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

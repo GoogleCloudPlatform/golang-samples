@@ -24,35 +24,14 @@ import (
 	"cloud.google.com/go/spanner"
 )
 
-// writeWithTransactionUsingDML atomically transfers 200000 of MarketingBudget
-// from Album (SingerId=2, AlbumId=2) to Album (SingerId=1, AlbumId=1) using
-// GoogleSQL DML inside a read-write transaction.
+// writeWithTransactionUsingDML transfers marketing budget between two albums
+// in one atomic GoogleSQL DML read-write transaction. Unlike mutations, DML
+// changes are visible to later reads in the same transaction; output is
+// written after commit because ReadWriteTransaction retries on codes.Aborted.
 //
-// The transaction callback may run multiple times if Spanner aborts and retries
-// due to contention, so output is written only after ReadWriteTransaction
-// commits.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - Albums rows (1, 1) and (2, 2) exist with non-NULL MarketingBudget values
-//     (populated by write, addNewColumn, and update), and Album (2, 2) has a
-//     MarketingBudget of at least 200000.
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance, database, table, column, or album row does not
-//     exist. Recovery: run write, addNewColumn, and update first.
-//   - codes.InvalidArgument: schema mismatch in DML statement. Recovery: verify
-//     Albums and MarketingBudget exist.
-//   - Non-gRPC error: NULL MarketingBudget or insufficient budget (< 200000).
-//     Recovery: run update to set MarketingBudget >= 200000 on Album (2, 2).
-//   - codes.Aborted: retried automatically by client.ReadWriteTransaction.
+// Returns an error and rolls back if either album row is missing, has a NULL
+// MarketingBudget, or has insufficient budget.
 func writeWithTransactionUsingDML(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

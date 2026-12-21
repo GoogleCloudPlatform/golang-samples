@@ -20,46 +20,23 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"time"
 
 	database "cloud.google.com/go/spanner/admin/database/apiv1"
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
-// pgCreateDatabase creates a PostgreSQL-dialect Spanner database and then
-// creates the Singers, Albums, and Venues tables in a separate DDL operation.
+// pgCreateDatabase creates a PostgreSQL-dialect Spanner database and adds the
+// Singers, Albums, and Venues tables.
 //
 // PostgreSQL-dialect databases do not accept ExtraStatements in CreateDatabase,
-// so table creation runs in a follow-up UpdateDatabaseDdl call. If the second
-// step fails, the empty database remains created.
-//
-// Parameters:
-//   - db: Full database resource name in the format
-//     "projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>".
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.AlreadyExists: database already exists. Recovery: choose a new
-//     database ID or reuse the existing database.
-//   - codes.InvalidArgument (or non-gRPC error if db fails the local format
-//     check): malformed database ID or DDL statement. Recovery: verify the
-//     database resource name format and PostgreSQL DDL syntax.
-//   - codes.NotFound: parent instance does not exist. Recovery: create the
-//     Spanner instance before calling pgCreateDatabase.
-//   - context.DeadlineExceeded / codes.DeadlineExceeded: operation exceeded
-//     timeout. Recovery: retry or poll with a longer context deadline.
+// so table creation runs as a separate UpdateDatabaseDdl operation. If
+// UpdateDatabaseDdl fails, the empty database remains, and retrying returns
+// codes.AlreadyExists.
 func pgCreateDatabase(ctx context.Context, w io.Writer, db string) error {
 	// db := "projects/my-project/instances/my-instance/databases/my-database"
 	matches := regexp.MustCompile("^(.*)/databases/(.*)$").FindStringSubmatch(db)
 	if matches == nil || len(matches) != 3 {
-		return fmt.Errorf(
-			"invalid database id %q: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-			db,
-		)
-	}
-	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, 5*time.Minute)
-		defer cancel()
+		return fmt.Errorf("invalid database id %q: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>", db)
 	}
 
 	adminClient, err := database.NewDatabaseAdminClient(ctx)

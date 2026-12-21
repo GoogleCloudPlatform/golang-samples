@@ -25,24 +25,9 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-// read reads all rows from the Albums table in primary-key order using the
-// Spanner Read API and writes each row to w.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The Albums table exists with non-NULL AlbumTitle values (populated by
-//     write).
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance, database, table, or column does not exist.
-//     Recovery: run createDatabase (or pgCreateDatabase) and write first.
+// read reads all rows from Albums using the Read API. Key reads return rows in
+// primary-key order (SingerId, then AlbumId).
 func read(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

@@ -25,27 +25,9 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-// queryWithParameter queries the Singers table using a GoogleSQL named query
-// parameter (@lastName) and writes matching rows to w.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The Singers table exists (populated by writeUsingDML for LastName
-//     "Garcia").
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance or database does not exist. Recovery: run
-//     createDatabase first.
-//   - codes.InvalidArgument: Singers table does not exist or parameter is
-//     unbound. Recovery: create the schema and ensure every @param in SQL has a
-//     matching entry in Params.
+// queryWithParameter queries Singers using a GoogleSQL named parameter. Params
+// keys omit the "@" prefix ("lastName", not "@lastName").
 func queryWithParameter(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {

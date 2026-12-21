@@ -25,27 +25,12 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-// readOnlyTransaction runs a SQL query and a Read API call inside a single
-// read-only transaction so both operations observe the same consistent snapshot
-// of the Albums table. Always call ro.Close() to release transaction resources.
-//
-// Preconditions:
-//   - db: Full database resource name
-//     ("projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>").
-//   - The Albums table exists with non-NULL AlbumTitle values (populated by
-//     write).
-//
-// Errors and recovery (inspect with spanner.ErrCode(err) or status.Code(err)):
-//   - codes.NotFound: instance, database, or Albums table does not exist.
-//     Recovery: run createDatabase (or pgCreateDatabase) and write first.
-//   - codes.InvalidArgument: Albums table or columns do not exist in the SQL
-//     query. Recovery: create the schema before calling readOnlyTransaction.
+// readOnlyTransaction runs a SQL query and a Read API call inside one
+// read-only transaction so both observe the same point-in-time snapshot
+// without locks. Always call ro.Close() to release transaction resources.
+// The SQL query has no ORDER BY clause (arbitrary order); Read returns rows
+// in primary-key order.
 func readOnlyTransaction(w io.Writer, db string) error {
-	if db == "" {
-		return fmt.Errorf(
-			"invalid database id: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>",
-		)
-	}
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
