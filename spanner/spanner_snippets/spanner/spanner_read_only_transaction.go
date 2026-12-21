@@ -25,51 +25,63 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// readOnlyTransaction runs a SQL query and a Read API call inside one
+// read-only transaction so both observe the same point-in-time snapshot
+// without locks. Always call ro.Close() to release transaction resources.
+// The SQL query has no ORDER BY clause (arbitrary order); Read returns rows
+// in primary-key order.
 func readOnlyTransaction(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
 	ro := client.ReadOnlyTransaction()
 	defer ro.Close()
-	stmt := spanner.Statement{SQL: `SELECT SingerId, AlbumId, AlbumTitle FROM Albums`}
-	iter := ro.Query(ctx, stmt)
-	defer iter.Stop()
-	for {
-		row, err := iter.Next()
-		if err == iterator.Done {
-			break
+
+	// Run the SQL query inside an anonymous function so defer queryIter.Stop()
+	// releases the first stream before the second read starts.
+	if err := func() error {
+		stmt := spanner.Statement{SQL: `SELECT SingerId, AlbumId, AlbumTitle FROM Albums`}
+		queryIter := ro.Query(ctx, stmt)
+		defer queryIter.Stop()
+		for {
+			row, err := queryIter.Next()
+			if err == iterator.Done {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("queryIter.Next: %w", err)
+			}
+			var singerID int64
+			var albumID int64
+			var albumTitle string
+			if err := row.Columns(&singerID, &albumID, &albumTitle); err != nil {
+				return fmt.Errorf("row.Columns (query): %w", err)
+			}
+			fmt.Fprintf(w, "%d %d %s\n", singerID, albumID, albumTitle)
 		}
-		if err != nil {
-			return err
-		}
-		var singerID int64
-		var albumID int64
-		var albumTitle string
-		if err := row.Columns(&singerID, &albumID, &albumTitle); err != nil {
-			return err
-		}
-		fmt.Fprintf(w, "%d %d %s\n", singerID, albumID, albumTitle)
+	}(); err != nil {
+		return err
 	}
 
-	iter = ro.Read(ctx, "Albums", spanner.AllKeys(), []string{"SingerId", "AlbumId", "AlbumTitle"})
-	defer iter.Stop()
+	readIter := ro.Read(ctx, "Albums", spanner.AllKeys(), []string{"SingerId", "AlbumId", "AlbumTitle"})
+	defer readIter.Stop()
 	for {
-		row, err := iter.Next()
+		row, err := readIter.Next()
 		if err == iterator.Done {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("readIter.Next: %w", err)
 		}
 		var singerID int64
 		var albumID int64
 		var albumTitle string
 		if err := row.Columns(&singerID, &albumID, &albumTitle); err != nil {
-			return err
+			return fmt.Errorf("row.Columns (read): %w", err)
 		}
 		fmt.Fprintf(w, "%d %d %s\n", singerID, albumID, albumTitle)
 	}

@@ -25,18 +25,23 @@ import (
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
-// pgCreateDatabase shows how to create a Spanner database that uses the
-// PostgreSQL dialect.
+// pgCreateDatabase creates a PostgreSQL-dialect Spanner database and adds the
+// Singers, Albums, and Venues tables.
+//
+// PostgreSQL-dialect databases do not accept ExtraStatements in CreateDatabase,
+// so table creation runs as a separate UpdateDatabaseDdl operation. If
+// UpdateDatabaseDdl fails, the empty database remains, and retrying returns
+// codes.AlreadyExists.
 func pgCreateDatabase(ctx context.Context, w io.Writer, db string) error {
 	// db := "projects/my-project/instances/my-instance/databases/my-database"
 	matches := regexp.MustCompile("^(.*)/databases/(.*)$").FindStringSubmatch(db)
 	if matches == nil || len(matches) != 3 {
-		return fmt.Errorf("invalid database id %v", db)
+		return fmt.Errorf("invalid database id %q: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>", db)
 	}
 
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
 	}
 	defer adminClient.Close()
 
@@ -50,10 +55,10 @@ func pgCreateDatabase(ctx context.Context, w io.Writer, db string) error {
 	}
 	opCreate, err := adminClient.CreateDatabase(ctx, req)
 	if err != nil {
-		return err
+		return fmt.Errorf("adminClient.CreateDatabase: %w", err)
 	}
 	if _, err := opCreate.Wait(ctx); err != nil {
-		return err
+		return fmt.Errorf("opCreate.Wait: %w", err)
 	}
 	updateReq := &adminpb.UpdateDatabaseDdlRequest{
 		Database: db,
@@ -78,10 +83,10 @@ func pgCreateDatabase(ctx context.Context, w io.Writer, db string) error {
 	}
 	opUpdate, err := adminClient.UpdateDatabaseDdl(ctx, updateReq)
 	if err != nil {
-		return err
+		return fmt.Errorf("adminClient.UpdateDatabaseDdl: %w", err)
 	}
 	if err := opUpdate.Wait(ctx); err != nil {
-		return err
+		return fmt.Errorf("opUpdate.Wait: %w", err)
 	}
 	fmt.Fprintf(w, "Created Spanner PostgreSQL database [%v]\n", db)
 	return nil

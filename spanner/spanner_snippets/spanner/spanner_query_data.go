@@ -25,11 +25,14 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// query runs a single-use SQL query against Albums. Because there is no ORDER BY
+// clause, row order is arbitrary. Use ReadOnlyTransaction instead of Single when
+// multiple reads must share a consistent snapshot.
 func query(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -42,12 +45,12 @@ func query(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var singerID, albumID int64
 		var albumTitle string
 		if err := row.Columns(&singerID, &albumID, &albumTitle); err != nil {
-			return err
+			return fmt.Errorf("row.Columns: %w", err)
 		}
 		fmt.Fprintf(w, "%d %d %s\n", singerID, albumID, albumTitle)
 	}

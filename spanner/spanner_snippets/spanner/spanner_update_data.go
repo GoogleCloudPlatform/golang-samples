@@ -17,26 +17,34 @@ package spanner
 // [START spanner_update_data]
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"cloud.google.com/go/spanner"
 )
 
+// update atomically updates MarketingBudget on existing Albums rows using
+// client.Apply (write-only mutations, no reads; use ReadWriteTransaction for
+// read-modify-write).
+//
+// Returns codes.NotFound if either target row is missing; neither row is updated.
 func update(w io.Writer, db string) error {
 	ctx := context.Background()
 
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
 	cols := []string{"SingerId", "AlbumId", "MarketingBudget"}
-	_, err = client.Apply(ctx, []*spanner.Mutation{
+	if _, err := client.Apply(ctx, []*spanner.Mutation{
 		spanner.Update("Albums", cols, []interface{}{1, 1, 100000}),
 		spanner.Update("Albums", cols, []interface{}{2, 2, 500000}),
-	})
-	return err
+	}); err != nil {
+		return fmt.Errorf("client.Apply: %w", err)
+	}
+	return nil
 }
 
 // [END spanner_update_data]

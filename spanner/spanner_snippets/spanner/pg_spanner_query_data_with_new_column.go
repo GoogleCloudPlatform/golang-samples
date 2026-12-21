@@ -26,11 +26,15 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// pgQueryNewColumn queries SingerId, AlbumId, and nullable MarketingBudget from
+// Albums on a PostgreSQL-dialect database, decoding NULL with spanner.NullInt64.
+// Unquoted PostgreSQL identifiers fold to lowercase, so row.ColumnByName uses
+// lowercase names. Because there is no ORDER BY clause, row order is arbitrary.
 func pgQueryNewColumn(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -43,18 +47,18 @@ func pgQueryNewColumn(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var singerID, albumID int64
 		var marketingBudget spanner.NullInt64
 		if err := row.ColumnByName("singerid", &singerID); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(singerid): %w", err)
 		}
 		if err := row.ColumnByName("albumid", &albumID); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(albumid): %w", err)
 		}
 		if err := row.ColumnByName("marketingbudget", &marketingBudget); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(marketingbudget): %w", err)
 		}
 		budget := "NULL"
 		if marketingBudget.Valid {

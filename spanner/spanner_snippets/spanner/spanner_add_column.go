@@ -25,10 +25,12 @@ import (
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
+// addNewColumn adds a nullable INT64 MarketingBudget column to Albums on a
+// GoogleSQL database. Existing rows receive NULL for the new column.
 func addNewColumn(ctx context.Context, w io.Writer, db string) error {
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
 	}
 	defer adminClient.Close()
 
@@ -39,10 +41,10 @@ func addNewColumn(ctx context.Context, w io.Writer, db string) error {
 		},
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("adminClient.UpdateDatabaseDdl: %w", err)
 	}
 	if err := op.Wait(ctx); err != nil {
-		return err
+		return fmt.Errorf("op.Wait: %w", err)
 	}
 	fmt.Fprintf(w, "Added MarketingBudget column\n")
 	return nil

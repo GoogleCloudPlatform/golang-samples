@@ -25,11 +25,15 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// readUsingIndex reads AlbumId and AlbumTitle from Albums using the
+// AlbumsByAlbumTitle secondary index. ReadUsingIndex can only read index-key,
+// primary-key, or STORING/INCLUDE columns, and returns rows in index-key order
+// (AlbumTitle).
 func readUsingIndex(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -42,12 +46,12 @@ func readUsingIndex(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var albumID int64
 		var albumTitle string
 		if err := row.Columns(&albumID, &albumTitle); err != nil {
-			return err
+			return fmt.Errorf("row.Columns: %w", err)
 		}
 		fmt.Fprintf(w, "%d %s\n", albumID, albumTitle)
 	}

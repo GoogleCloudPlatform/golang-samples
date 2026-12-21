@@ -25,15 +25,18 @@ import (
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
+// createDatabase creates a GoogleSQL Spanner database with Singers and Albums
+// tables in one long-running operation. If a statement in ExtraStatements fails,
+// no database is created.
 func createDatabase(ctx context.Context, w io.Writer, db string) error {
 	matches := regexp.MustCompile("^(.*)/databases/(.*)$").FindStringSubmatch(db)
 	if matches == nil || len(matches) != 3 {
-		return fmt.Errorf("Invalid database id %s", db)
+		return fmt.Errorf("invalid database id %q: expected projects/<PROJECT>/instances/<INSTANCE>/databases/<DATABASE>", db)
 	}
 
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
 	}
 	defer adminClient.Close()
 
@@ -59,10 +62,10 @@ func createDatabase(ctx context.Context, w io.Writer, db string) error {
 		},
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("adminClient.CreateDatabase: %w", err)
 	}
 	if _, err := op.Wait(ctx); err != nil {
-		return err
+		return fmt.Errorf("op.Wait: %w", err)
 	}
 	fmt.Fprintf(w, "Created database [%s]\n", db)
 	return nil

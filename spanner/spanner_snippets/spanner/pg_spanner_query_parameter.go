@@ -25,15 +25,14 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-// pgQueryParameter shows how to execute a query with parameters on a Spanner
-// PostgreSQL database. The PostgreSQL dialect uses positional parameters, as
-// opposed to the named parameters of Cloud Spanner.
+// pgQueryParameter queries Singers on a PostgreSQL-dialect database using a
+// positional parameter ($1 maps to "p1" in Params).
 func pgQueryParameter(w io.Writer, db string) error {
 	// db := "projects/my-project/instances/my-instance/databases/my-database"
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -56,11 +55,11 @@ func pgQueryParameter(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var val Singers
 		if err := row.ToStruct(&val); err != nil {
-			return err
+			return fmt.Errorf("row.ToStruct: %w", err)
 		}
 		fmt.Fprintf(w, "%d %s %s\n", val.SingerID, val.FirstName, val.LastName)
 	}

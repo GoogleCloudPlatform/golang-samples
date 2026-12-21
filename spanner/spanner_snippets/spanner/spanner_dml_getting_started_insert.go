@@ -24,14 +24,20 @@ import (
 	"cloud.google.com/go/spanner"
 )
 
+// writeUsingDML inserts rows into Singers using one atomic GoogleSQL DML
+// statement inside a read-write transaction. Output is written after commit
+// because ReadWriteTransaction retries on codes.Aborted.
+//
+// Returns codes.AlreadyExists if any row already exists; no rows are inserted.
 func writeUsingDML(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
+	var rowCount int64
 	_, err = client.ReadWriteTransaction(ctx, func(ctx context.Context, txn *spanner.ReadWriteTransaction) error {
 		stmt := spanner.Statement{
 			SQL: `INSERT Singers (SingerId, FirstName, LastName) VALUES
@@ -40,14 +46,18 @@ func writeUsingDML(w io.Writer, db string) error {
 				(14, 'Jacqueline', 'Long'),
 				(15, 'Dylan', 'Shaw')`,
 		}
-		rowCount, err := txn.Update(ctx, stmt)
-		if err != nil {
-			return err
+		var updateErr error
+		rowCount, updateErr = txn.Update(ctx, stmt)
+		if updateErr != nil {
+			return fmt.Errorf("txn.Update: %w", updateErr)
 		}
-		fmt.Fprintf(w, "%d record(s) inserted.\n", rowCount)
-		return err
+		return nil
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("client.ReadWriteTransaction: %w", err)
+	}
+	fmt.Fprintf(w, "%d record(s) inserted.\n", rowCount)
+	return nil
 }
 
 // [END spanner_dml_getting_started_insert]

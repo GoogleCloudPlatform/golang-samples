@@ -26,11 +26,14 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// queryNewColumn queries SingerId, AlbumId, and nullable MarketingBudget from
+// Albums, decoding NULL with spanner.NullInt64. Because there is no ORDER BY
+// clause, row order is arbitrary.
 func queryNewColumn(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -43,18 +46,18 @@ func queryNewColumn(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var singerID, albumID int64
 		var marketingBudget spanner.NullInt64
 		if err := row.ColumnByName("SingerId", &singerID); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(SingerId): %w", err)
 		}
 		if err := row.ColumnByName("AlbumId", &albumID); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(AlbumId): %w", err)
 		}
 		if err := row.ColumnByName("MarketingBudget", &marketingBudget); err != nil {
-			return err
+			return fmt.Errorf("row.ColumnByName(MarketingBudget): %w", err)
 		}
 		budget := "NULL"
 		if marketingBudget.Valid {

@@ -18,16 +18,20 @@ package spanner
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"cloud.google.com/go/spanner"
 )
 
+// write atomically inserts or updates sample rows in Singers and Albums using
+// client.Apply (write-only mutations, no reads; use ReadWriteTransaction for
+// read-modify-write).
 func write(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -45,8 +49,10 @@ func write(w io.Writer, db string) error {
 		spanner.InsertOrUpdate("Albums", albumColumns, []interface{}{2, 2, "Forever Hold Your Peace"}),
 		spanner.InsertOrUpdate("Albums", albumColumns, []interface{}{2, 3, "Terrified"}),
 	}
-	_, err = client.Apply(ctx, m)
-	return err
+	if _, err := client.Apply(ctx, m); err != nil {
+		return fmt.Errorf("client.Apply: %w", err)
+	}
+	return nil
 }
 
 // [END spanner_insert_data]

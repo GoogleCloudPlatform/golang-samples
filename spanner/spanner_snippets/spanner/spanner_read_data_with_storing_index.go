@@ -26,11 +26,15 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// readStoringIndex reads AlbumId, AlbumTitle, and nullable MarketingBudget using
+// the AlbumsByAlbumTitle2 storing index. Because the Read API never reads back
+// from the base table on an index read, storing MarketingBudget in the index is
+// required. Rows are returned in index-key order (AlbumTitle).
 func readStoringIndex(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -43,13 +47,13 @@ func readStoringIndex(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var albumID int64
 		var marketingBudget spanner.NullInt64
 		var albumTitle string
 		if err := row.Columns(&albumID, &albumTitle, &marketingBudget); err != nil {
-			return err
+			return fmt.Errorf("row.Columns: %w", err)
 		}
 		budget := "NULL"
 		if marketingBudget.Valid {

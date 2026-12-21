@@ -25,11 +25,13 @@ import (
 	"google.golang.org/api/iterator"
 )
 
+// queryWithParameter queries Singers using a GoogleSQL named parameter. Params
+// keys omit the "@" prefix ("lastName", not "@lastName").
 func queryWithParameter(w io.Writer, db string) error {
 	ctx := context.Background()
 	client, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer client.Close()
 
@@ -48,12 +50,12 @@ func queryWithParameter(w io.Writer, db string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("iter.Next: %w", err)
 		}
 		var singerID int64
 		var firstName, lastName string
 		if err := row.Columns(&singerID, &firstName, &lastName); err != nil {
-			return err
+			return fmt.Errorf("row.Columns: %w", err)
 		}
 		fmt.Fprintf(w, "%d %s %s\n", singerID, firstName, lastName)
 	}

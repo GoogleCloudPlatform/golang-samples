@@ -25,10 +25,13 @@ import (
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
+// addStoringIndex creates the AlbumsByAlbumTitle2 index with STORING
+// (MarketingBudget) on a GoogleSQL database so Read API index reads can return
+// MarketingBudget.
 func addStoringIndex(ctx context.Context, w io.Writer, db string) error {
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
 	}
 	defer adminClient.Close()
 
@@ -39,10 +42,10 @@ func addStoringIndex(ctx context.Context, w io.Writer, db string) error {
 		},
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("adminClient.UpdateDatabaseDdl: %w", err)
 	}
 	if err := op.Wait(ctx); err != nil {
-		return err
+		return fmt.Errorf("op.Wait: %w", err)
 	}
 	fmt.Fprintf(w, "Added storing index\n")
 	return nil

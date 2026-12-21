@@ -19,24 +19,30 @@ package spanner
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"cloud.google.com/go/spanner"
 	database "cloud.google.com/go/spanner/admin/database/apiv1"
 )
 
+// createClients creates a DatabaseAdminClient and a Spanner data Client.
+//
+// In real applications, create one DatabaseAdminClient and one Client per
+// database at startup, reuse them concurrently across goroutines, and close them
+// on shutdown instead of creating new clients per request.
 func createClients(w io.Writer, db string) error {
 	ctx := context.Background()
 
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("database.NewDatabaseAdminClient: %w", err)
 	}
 	defer adminClient.Close()
 
 	dataClient, err := spanner.NewClient(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("spanner.NewClient: %w", err)
 	}
 	defer dataClient.Close()
 

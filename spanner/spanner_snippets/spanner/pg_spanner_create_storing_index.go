@@ -25,9 +25,11 @@ import (
 	adminpb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 )
 
-// pgAddStoringIndex shows how to create 'STORING' indexes on a Spanner
-// PostgreSQL database. The PostgreSQL dialect uses INCLUDE keyword, as
-// opposed to the STORING keyword of Cloud Spanner.
+// pgAddStoringIndex creates the AlbumsByAlbumTitle2 index with INCLUDE
+// (MarketingBudget) on a PostgreSQL-dialect database.
+//
+// PostgreSQL uses INCLUDE instead of GoogleSQL's STORING keyword so Read API
+// index reads can return MarketingBudget.
 func pgAddStoringIndex(ctx context.Context, w io.Writer, db string) error {
 	// db := "projects/my-project/instances/my-instance/databases/my-database"
 	adminClient, err := database.NewDatabaseAdminClient(ctx)
