@@ -56,8 +56,14 @@ func SaveResult(ctx context.Context, cloudevent event.Event) error {
 	log.Printf("Saving result to %q in bucket %q.", resultFilename, resultBucket)
 
 	w := bucket.Object(resultFilename).NewWriter(ctx)
-	defer w.Close()
-	fmt.Fprint(w, message.Text)
+	if _, err := fmt.Fprint(w, message.Text); err != nil {
+		w.Close() // Wait for the writer to end, but return the write error.
+		return fmt.Errorf("Fprint: %w", err)
+	}
+	// Writes are asynchronous. Close returns the error if the upload failed.
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("Writer.Close: %w", err)
+	}
 
 	log.Printf("File saved.")
 	return nil
