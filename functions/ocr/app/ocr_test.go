@@ -18,9 +18,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -30,6 +33,7 @@ import (
 	"cloud.google.com/go/translate"
 	vision "cloud.google.com/go/vision/apiv1"
 	"golang.org/x/text/language"
+	"google.golang.org/api/googleapi"
 )
 
 const (
@@ -124,6 +128,60 @@ func TestSaveResult(t *testing.T) {
 	got := string(resp)
 	if want := "Hello"; !strings.Contains(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestSaveResultUploadError(t *testing.T) {
+	ctx := context.Background()
+
+	// A fake Cloud Storage server that rejects every upload.
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "permission denied", http.StatusForbidden)
+	}))
+	defer s.Close()
+	t.Setenv("STORAGE_EMULATOR_HOST", s.URL)
+	t.Setenv("RESULT_BUCKET", "test-result-bucket")
+
+	client, err := storage.NewClient(ctx)
+	if err != nil {
+		t.Fatalf("storage.NewClient: %v", err)
+	}
+	defer client.Close()
+
+	// SaveResult only uses the storage client. The other clients are set so that
+	// setup does not look for credentials. setup also overwrites the settings, so
+	// restore them with the clients for the tests that run after this one.
+	oldVision, oldTranslate, oldPubsub, oldStorage := visionClient, translateClient, pubsubClient, storageClient
+	oldProject, oldBucket, oldResultTopic, oldLang, oldTranslateTopic := projectID, resultBucket, resultTopic, toLang, translateTopic
+	defer func() {
+		visionClient, translateClient, pubsubClient, storageClient = oldVision, oldTranslate, oldPubsub, oldStorage
+		projectID, resultBucket, resultTopic, toLang, translateTopic = oldProject, oldBucket, oldResultTopic, oldLang, oldTranslateTopic
+	}()
+	visionClient = &vision.ImageAnnotatorClient{}
+	translateClient = &translate.Client{}
+	pubsubClient = &pubsub.Client{}
+	storageClient = client
+
+	data, err := json.Marshal(ocrMessage{
+		Text:     "Hello",
+		FileName: menuName,
+		Lang:     language.English,
+		SrcLang:  language.French,
+	})
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+
+	buf := new(bytes.Buffer)
+	defer log.SetOutput(log.Writer())
+	log.SetOutput(buf)
+	err = SaveResult(ctx, PubSubMessage{Data: data})
+	var gerr *googleapi.Error
+	if !errors.As(err, &gerr) || gerr.Code != http.StatusForbidden {
+		t.Errorf("SaveResult got error %v for a rejected upload, want HTTP %d", err, http.StatusForbidden)
+	}
+	if got, unwanted := buf.String(), "File saved."; strings.Contains(got, unwanted) {
+		t.Errorf("SaveResult logged %q for a rejected upload", unwanted)
 	}
 }
 
