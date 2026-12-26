@@ -17,7 +17,6 @@ package storagetransfer
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -70,8 +69,12 @@ func TestMain(m *testing.M) {
 	if awsTransferRoleARN == "" {
 		log.Fatal("STS_AWS_TRANSFER_ROLE_ARN must be set")
 	}
+	awsSetupRoleARN := os.Getenv("STS_AWS_SETUP_ROLE_ARN")
+	if awsSetupRoleARN == "" {
+		log.Fatal("STS_AWS_SETUP_ROLE_ARN must be set")
+	}
 	var err error
-	awsCfg, err = newAWSConfig(ctx, os.Getenv("STS_AWS_SETUP_ROLE_ARN"), "us-west-2")
+	awsCfg, err = newAWSConfig(ctx, awsSetupRoleARN, "us-west-2")
 	if err != nil {
 		log.Fatalf("unable to load AWS config: %v", err)
 	}
@@ -565,9 +568,6 @@ func (g googleIDToken) GetIdentityToken() ([]byte, error) {
 // newAWSConfig returns an AWS config that exchanges a Google ID token for
 // short-lived credentials of roleARN, so that tests need no AWS access keys.
 func newAWSConfig(ctx context.Context, roleARN, region string) (aws.Config, error) {
-	if roleARN == "" {
-		return aws.Config{}, errors.New("STS_AWS_SETUP_ROLE_ARN must be set")
-	}
 	ts, err := idtoken.NewTokenSource(ctx, awsTokenAudience)
 	if err != nil {
 		return aws.Config{}, fmt.Errorf("idtoken.NewTokenSource: %w", err)
