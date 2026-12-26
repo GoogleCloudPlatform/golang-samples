@@ -17,6 +17,8 @@ package storagetransfer
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -32,15 +34,25 @@ import (
 	"github.com/GoogleCloudPlatform/golang-samples/internal/testutil"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	sqstypes "github.com/aws/aws-sdk-go-v2/service/sqs/types"
+	awssts "github.com/aws/aws-sdk-go-v2/service/sts"
+	"golang.org/x/oauth2"
+	"google.golang.org/api/idtoken"
 )
+
+// awsTokenAudience is the audience of the Google ID tokens sent to AWS. It must
+// match the accounts.google.com:oaud condition in the AWS setup role's trust
+// policy.
+const awsTokenAudience = "StorageTransfer"
 
 var sc *storage.Client
 var sts *storagetransfer.Client
 var awsCfg aws.Config
+var awsTransferRoleARN string
 var s3Bucket string
 var azureContainer string
 var gcsSourceBucket string
@@ -52,6 +64,18 @@ func TestMain(m *testing.M) {
 	tc, _ := testutil.ContextMain(m)
 
 	ctx := context.Background()
+
+	// Check the AWS setup first, so that a missing role doesn't leak buckets.
+	awsTransferRoleARN = os.Getenv("STS_AWS_TRANSFER_ROLE_ARN")
+	if awsTransferRoleARN == "" {
+		log.Fatal("STS_AWS_TRANSFER_ROLE_ARN must be set")
+	}
+	var err error
+	awsCfg, err = newAWSConfig(ctx, os.Getenv("STS_AWS_SETUP_ROLE_ARN"), "us-west-2")
+	if err != nil {
+		log.Fatalf("unable to load AWS config: %v", err)
+	}
+
 	c, err := storage.NewClient(ctx)
 	if err != nil {
 		log.Fatalf("storage.NewClient: %v", err)
@@ -93,11 +117,6 @@ func TestMain(m *testing.M) {
 	grantSTSPermissions(gcsSinkBucket, sc)
 
 	s3Bucket = testutil.UniqueBucketName("stss3bucket")
-
-	awsCfg, err = config.LoadDefaultConfig(ctx, config.WithRegion("us-west-2"))
-	if err != nil {
-		log.Fatalf("unable to load AWS config: %v", err)
-	}
 
 	s3c := s3.NewFromConfig(awsCfg)
 	_, err = s3c.CreateBucket(ctx, &s3.CreateBucketInput{
@@ -200,7 +219,7 @@ func TestTransferFromAws(t *testing.T) {
 	testutil.Retry(t, 5, time.Second, func(r *testutil.R) {
 		buf := new(bytes.Buffer)
 
-		resp, err := transferFromAws(buf, tc.ProjectID, s3Bucket, gcsSinkBucket)
+		resp, err := transferFromAws(buf, tc.ProjectID, s3Bucket, awsTransferRoleARN, gcsSinkBucket)
 		defer cleanupSTSJob(resp, tc.ProjectID)
 
 		if err != nil {
@@ -516,7 +535,7 @@ func TestCreateEventDrivenAWSTransfer(t *testing.T) {
 	testutil.Retry(t, 5, time.Second, func(r *testutil.R) {
 		buf := new(bytes.Buffer)
 
-		resp, err := createEventDrivenAWSTransfer(buf, tc.ProjectID, s3Bucket, gcsSinkBucket, sqsQueueARN)
+		resp, err := createEventDrivenAWSTransfer(buf, tc.ProjectID, s3Bucket, awsTransferRoleARN, gcsSinkBucket, sqsQueueARN)
 		if err != nil {
 			r.Errorf("create_event_driven_aws_transfer: %#v", err)
 		}
@@ -527,6 +546,42 @@ func TestCreateEventDrivenAWSTransfer(t *testing.T) {
 			r.Errorf("create_event_driven_aws_transfer: got %q, want %q", got, want)
 		}
 	})
+}
+
+// googleIDToken implements stscreds.IdentityTokenRetriever using the
+// application default credentials.
+type googleIDToken struct {
+	ts oauth2.TokenSource
+}
+
+func (g googleIDToken) GetIdentityToken() ([]byte, error) {
+	tok, err := g.ts.Token()
+	if err != nil {
+		return nil, fmt.Errorf("getting Google ID token: %w", err)
+	}
+	return []byte(tok.AccessToken), nil
+}
+
+// newAWSConfig returns an AWS config that exchanges a Google ID token for
+// short-lived credentials of roleARN, so that tests need no AWS access keys.
+func newAWSConfig(ctx context.Context, roleARN, region string) (aws.Config, error) {
+	if roleARN == "" {
+		return aws.Config{}, errors.New("STS_AWS_SETUP_ROLE_ARN must be set")
+	}
+	ts, err := idtoken.NewTokenSource(ctx, awsTokenAudience)
+	if err != nil {
+		return aws.Config{}, fmt.Errorf("idtoken.NewTokenSource: %w", err)
+	}
+	cfg, err := config.LoadDefaultConfig(ctx,
+		config.WithRegion(region),
+		config.WithCredentialsProvider(aws.AnonymousCredentials{}),
+	)
+	if err != nil {
+		return aws.Config{}, fmt.Errorf("config.LoadDefaultConfig: %w", err)
+	}
+	provider := stscreds.NewWebIdentityRoleProvider(awssts.NewFromConfig(cfg), roleARN, googleIDToken{ts})
+	cfg.Credentials = aws.NewCredentialsCache(provider)
+	return cfg, nil
 }
 
 func grantSTSPermissions(bucketName string, str *storage.Client) {

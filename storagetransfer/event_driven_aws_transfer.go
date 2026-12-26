@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 
 	storagetransfer "cloud.google.com/go/storagetransfer/apiv1"
 	"cloud.google.com/go/storagetransfer/apiv1/storagetransferpb"
@@ -26,24 +25,24 @@ import (
 
 // [START storagetransfer_create_event_driven_aws_transfer]
 
-func createEventDrivenAWSTransfer(w io.Writer, projectID string, s3SourceBucket string, gcsSinkBucket string, sqsQueueARN string) (*storagetransferpb.TransferJob, error) {
+func createEventDrivenAWSTransfer(w io.Writer, projectID string, s3SourceBucket string, awsRoleARN string, gcsSinkBucket string, sqsQueueARN string) (*storagetransferpb.TransferJob, error) {
 	// Your Google Cloud Project ID.
 	// projectID := "my-project-id"
 
 	// The name of the source AWS S3 bucket.
 	// s3SourceBucket := "my-source-bucket"
 
+	// The Amazon Resource Name (ARN) of the AWS IAM role that Storage Transfer
+	// Service assumes to read the source bucket and the SQS queue. The role must
+	// trust your project's Storage Transfer Service service agent. See
+	// https://cloud.google.com/storage-transfer/docs/source-amazon-s3#federated_identity
+	// awsRoleARN := "arn:aws:iam::123456789012:role/my-transfer-role"
+
 	// The name of the GCS bucket to transfer objects to.
 	// gcsSinkBucket := "my-sink-bucket"
 
 	// The Amazon Resource Name (ARN) of the AWS SNS queue to subscribe the event driven transfer to.
 	// sqsQueueARN := "arn:aws:sqs:us-east-1:1234567891011:s3-notification-queue"
-
-	// The AWS access key credential, should be accessed via environment variable for security
-	awsAccessKeyID := os.Getenv("AWS_ACCESS_KEY_ID")
-
-	// The AWS secret key credential, should be accessed via environment variable for security
-	awsSecretKey := os.Getenv("AWS_SECRET_ACCESS_KEY")
 
 	ctx := context.Background()
 	client, err := storagetransfer.NewClient(ctx)
@@ -59,10 +58,8 @@ func createEventDrivenAWSTransfer(w io.Writer, projectID string, s3SourceBucket 
 				DataSource: &storagetransferpb.TransferSpec_AwsS3DataSource{
 					AwsS3DataSource: &storagetransferpb.AwsS3Data{
 						BucketName: s3SourceBucket,
-						AwsAccessKey: &storagetransferpb.AwsAccessKey{
-							AccessKeyId:     awsAccessKeyID,
-							SecretAccessKey: awsSecretKey,
-						}},
+						RoleArn:    awsRoleARN,
+					},
 				},
 				DataSink: &storagetransferpb.TransferSpec_GcsDataSink{
 					GcsDataSink: &storagetransferpb.GcsData{BucketName: gcsSinkBucket}},
