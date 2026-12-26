@@ -20,6 +20,7 @@ package http
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -47,6 +48,9 @@ func MakeRequest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error making request", http.StatusInternalServerError)
 		return
 	}
+	defer resp.Body.Close()
+	// Read the body to the end so that an HTTP/1.1 connection can be reused.
+	io.Copy(io.Discard, resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		msg := fmt.Sprintf("Bad StatusCode: %d", resp.StatusCode)
 		http.Error(w, msg, http.StatusInternalServerError)
