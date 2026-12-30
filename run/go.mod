@@ -4,4 +4,4 @@ go 1.25.0
 
 require cloud.google.com/go/compute/metadata v0.9.1
 
-require golang.org/x/sys v0.46.0 // indirect
+require golang.org/x/sys v0.47.0 // indirect
